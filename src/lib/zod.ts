@@ -20,17 +20,20 @@ export const userSetup = z.object({
 
 export const addDisciplines = z.object({
 	discipline: z
-		.object({
-			name: z.string().trim().min(1),
-			multiplier: z
-				.number({
-					error: (issue) => (issue.input === undefined ? 'This field is required' : 'Not a string')
-				})
-				.positive()
-				.multipleOf(0.1)
-		})
-		.array()
-		.min(1)
+		.array(
+			z.object({
+				name: z.string().trim().min(1),
+				multiplier: z
+					.number({
+						error: (issue) =>
+							issue.input === undefined ? 'This field is required' : 'Not a string'
+					})
+					.positive()
+					.multipleOf(0.1)
+			}),
+			{ error: 'Füge mindestens eine Disziplin hinzu.' }
+		)
+		.min(1, 'Füge mindestens eine Disziplin hinzu.')
 });
 
 export const newEntry = z.object({

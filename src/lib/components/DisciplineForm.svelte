@@ -34,9 +34,7 @@
 	const disciplines = $derived(disciplineForm.fields.discipline.value() ?? []);
 
 	async function onsubmit(form: Parameters<Parameters<typeof addDisciplinesForm.enhance>[0]>[0]) {
-		await form.submit();
-
-		if ((disciplineForm.fields.allIssues()?.length ?? 0) === 0) {
+		if (await form.submit()) {
 			sheetOpen = false;
 			form.element.reset();
 			resetDefaults();
@@ -84,6 +82,7 @@
 					<Button
 						type="button"
 						variant="destructive"
+						aria-label="Disziplin entfernen"
 						onclick={() => {
 							disciplineForm.fields.discipline.set(disciplines.filter((_, index) => index !== i));
 						}}
@@ -92,6 +91,15 @@
 					</Button>
 				</div>
 			{/each}
+
+			{#each disciplineForm.fields.discipline.issues() as issue, index (index)}
+				<Field.Error>{issue.message}</Field.Error>
+			{/each}
+			{#if disciplines.length === 0}
+				<p role="status" class="text-muted-foreground text-sm">
+					Füge mindestens eine Disziplin hinzu.
+				</p>
+			{/if}
 
 			<div class="flex gap-3">
 				<Button
@@ -103,7 +111,9 @@
 				>
 					<PlusCircle /> Eine mehr
 				</Button>
-				<Button type="submit">Speichern</Button>
+				<Button type="submit" disabled={disciplines.length === 0 || disciplineForm.pending > 0}>
+					Speichern
+				</Button>
 			</div>
 		</form>
 	</Sheet.Content>

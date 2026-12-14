@@ -1,14 +1,14 @@
 import { command, form, getRequestEvent, query } from '$app/server';
 import { canAddEntries, getDaysRemainingForEntry, prettyDate } from '#lib/utils.ts';
 import { checkAdmin, db, getLeaderBoard } from '#lib/db/index.ts';
-import { challenge, challengeMember, discipline, entry } from '#lib/db/schema.ts';
+import { challenge, challengeMember, clubMember, discipline, entry } from '#lib/db/schema.ts';
 import { addDisciplines, createChallenge, entrySubmission } from '#lib/zod.ts';
 import {
 	getCurrentUser,
 	requireCompletedProfile,
 	requireCommandUser
 } from '#lib/server/request-user.ts';
-import { and, eq, getColumns, gte, lte } from 'drizzle-orm';
+import { and, eq, exists, getColumns, gte, lte } from 'drizzle-orm';
 import { error, invalid, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getClubPage, getClubsPage } from './clubs.remote';
@@ -106,6 +106,13 @@ export const getHomeDashboard = query(async () => {
 	const endOfToday = new Date(now);
 	endOfToday.setHours(23, 59, 59, 999);
 
+	const hasClubMembership = exists(
+		db
+			.select({ id: clubMember.id })
+			.from(clubMember)
+			.where(and(eq(clubMember.clubId, challenge.clubId), eq(clubMember.userId, user.id)))
+	);
+
 	const activeChallenges = await db
 		.select({
 			...getColumns(challenge)
@@ -115,6 +122,7 @@ export const getHomeDashboard = query(async () => {
 		.where(
 			and(
 				eq(challengeMember.userId, user.id),
+				hasClubMembership,
 				lte(challenge.startsAt, endOfToday),
 				gte(challenge.endsAt, startOfToday)
 			)
@@ -145,6 +153,7 @@ export const getHomeDashboard = query(async () => {
 		.where(
 			and(
 				eq(challengeMember.userId, user.id),
+				hasClubMembership,
 				lte(challenge.endsAt, endOfToday),
 				gte(challenge.endsAt, new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000))
 			)
@@ -171,22 +180,35 @@ export const getLeaderboard = query.batch(leaderboardSchema, async (inputs) => {
 		limits.set(input.challengeId, Math.max(limits.get(input.challengeId) ?? 0, input.limit));
 	}
 
-	const leaderboards = new Map<string, Awaited<ReturnType<typeof getLeaderBoard.execute>>>();
+	type Rows = Awaited<ReturnType<typeof getLeaderBoard.execute>>;
+	const leaderboards = new Map<string, Rows | 403 | 404>();
 
 	await Promise.all(
 		Array.from(limits.entries()).map(async ([challengeId, limit]) => {
 			const currentChallenge = await db.query.challenge.findFirst({ where: { id: challengeId } });
-			if (!currentChallenge) error(404, 'Challenge nicht gefunden');
+			if (!currentChallenge) {
+				leaderboards.set(challengeId, 404);
+				return;
+			}
 			const membership = await db.query.clubMember.findFirst({
 				where: { clubId: currentChallenge.clubId, userId: user.id }
 			});
-			if (!membership) error(403, 'Du bist kein Mitglied des Clubs');
+			if (!membership) {
+				leaderboards.set(challengeId, 403);
+				return;
+			}
 			const rows = await getLeaderBoard.execute({ challengeId, limit });
 			leaderboards.set(challengeId, rows);
 		})
 	);
 
-	return ({ challengeId, limit }) => (leaderboards.get(challengeId) ?? []).slice(0, limit);
+	// Resolve access errors per input, so one obsolete challenge cannot break other boards.
+	return ({ challengeId, limit }) => {
+		const rows = leaderboards.get(challengeId);
+		if (rows === 403) error(403, 'Du bist kein Mitglied des Clubs');
+		if (rows === 404) error(404, 'Challenge nicht gefunden');
+		return (rows ?? []).slice(0, limit);
+	};
 });
 
 export const getChallengePageContext = query(challengeParamsSchema, async (params) => {

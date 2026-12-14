@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { z } from 'zod';
+import { getLocalReturnTo } from '../src/lib/auth/return-to.ts';
 
 // Execute the real handlers with isolated request/database adapters; no production database access.
 function load(file, dependencies) {
@@ -87,9 +88,9 @@ test('leaderboard denies nonmembers before reading scores', async () => {
 	const { handlers, calls } = harness({
 		records: { challenge: [{ id: 'private', clubId: 'club' }] }
 	});
-	await assert.rejects(handlers.getLeaderboard([{ challengeId: 'private', limit: 5 }]), {
-		status: 403
-	});
+	const input = { challengeId: 'private', limit: 5 };
+	const resolve = await handlers.getLeaderboard([input]);
+	assert.throws(() => resolve(input), { status: 403 });
 	assert.ok(!calls.includes('leaderboard'));
 });
 test('leaderboard batches limits and accepts zero rows', async () => {
@@ -106,6 +107,28 @@ test('leaderboard batches limits and accepts zero rows', async () => {
 	assert.deepEqual(resolve({ challengeId: 'c', limit: 0 }), []);
 	assert.equal(calls.filter((c) => c === 'leaderboard').length, 1);
 });
+test('a batch still returns valid scores alongside inaccessible or missing challenges', async () => {
+	const { handlers, calls } = harness({
+		records: {
+			challenge: [
+				{ id: 'open', clubId: 'member-club' },
+				{ id: 'old', clubId: 'former-club' }
+			],
+			clubMember: [{ clubId: 'member-club', userId: 'user' }]
+		}
+	});
+	const inputs = [
+		{ challengeId: 'old', limit: 5 },
+		{ challengeId: 'open', limit: 5 },
+		{ challengeId: 'missing', limit: 5 }
+	];
+	const resolve = await handlers.getLeaderboard(inputs);
+	assert.throws(() => resolve(inputs[0]), { status: 403 });
+	assert.deepEqual(resolve(inputs[1]), []);
+	assert.throws(() => resolve(inputs[2]), { status: 404 });
+	assert.equal(calls.filter((call) => call === 'leaderboard').length, 1);
+});
+
 for (const operation of [
 	'getChallengePageContext',
 	'joinChallengeCommand',
@@ -149,7 +172,8 @@ test('authentication guards never inspect route-dependent request fields', () =>
 });
 
 for (const [returnTo, expected] of [
-	['/clubs/abc', '/clubs/abc'],
+	['/clubs/abc?tab=history&year=2026', '/clubs/abc?tab=history&year=2026'],
+	['https://app.example//example.net', '/profile'],
 	['https://attacker.example/phish', '/profile'],
 	['//[invalid', '/profile']
 ]) {
@@ -165,6 +189,7 @@ for (const [returnTo, expected] of [
 			'$app/server': { form, query: (callback) => callback, getRequestEvent: () => event },
 			'@sveltejs/kit': { redirect: http, error: http },
 			'#lib/auth/index.ts': { auth: { api: { updateUser: async (input) => calls.push(input) } } },
+			'#lib/auth/return-to.ts': { getLocalReturnTo },
 			'#lib/zod.ts': {},
 			'#lib/server/request-user.ts': { requireUser: () => ({ id: 'user' }) }
 		});
@@ -220,6 +245,26 @@ for (const [user, destination] of [
 		await assert.rejects(route.load({ params: { code: '123456' } }), {
 			status: 302,
 			message: `${destination}?redirect=${encodeURIComponent('/clubs/join/123456')}`
+		});
+	});
+}
+
+for (const [area, pathname] of [
+	['clubs', '/clubs/abc/challenge/xyz/members'],
+	['profile', '/profile/edit']
+]) {
+	test(`${area} server layout preserves the full signed-out destination`, () => {
+		const guards = load('src/lib/server/request-user.ts', {
+			'$app/server': { getRequestEvent: () => ({ locals: {} }) },
+			'@sveltejs/kit': { redirect: http, error: http }
+		});
+		const route = load(`src/routes/${area}/+layout.server.ts`, {
+			'#lib/server/request-user.ts': guards
+		});
+		const destination = pathname + '?tab=history&year=2026';
+		assert.throws(() => route.load({ url: new URL(destination, 'https://app.example') }), {
+			status: 302,
+			message: `/signin?redirect=${encodeURIComponent(destination)}`
 		});
 	});
 }

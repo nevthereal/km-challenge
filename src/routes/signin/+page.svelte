@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { authClient } from '#lib/auth/client.ts';
+	import { getLocalReturnTo } from '#lib/auth/return-to.ts';
 	import GoogleLogo from '#lib/components/GoogleLogo.svelte';
 
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 
-	const redirectUrl = page.url.searchParams.get('redirect');
 	let loading = $state(false);
 </script>
 
@@ -16,12 +16,13 @@
 		size="lg"
 		onclick={async () => {
 			loading = true;
-			const editString = `${page.url.origin}/profile/edit`;
+			const returnTo = getLocalReturnTo(page.url.searchParams.get('redirect'), page.url.origin, '');
+			const onboarding = new URL('/profile/edit', page.url.origin);
+			if (returnTo) onboarding.searchParams.set('redirect', returnTo);
 			await authClient.signIn.social({
 				provider: 'google',
-				callbackURL: redirectUrl || '/',
-				newUserCallbackURL:
-					redirectUrl != null ? editString + `?redirect=${redirectUrl}` : editString
+				callbackURL: returnTo || '/',
+				newUserCallbackURL: onboarding.href
 			});
 		}}
 	>

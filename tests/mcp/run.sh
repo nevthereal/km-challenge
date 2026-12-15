@@ -34,6 +34,6 @@ for i in {1..60}; do
   if curl -fs "$BETTER_AUTH_URL/.well-known/oauth-authorization-server/api/auth" >/dev/null; then break; fi
   sleep 1
 done
-node tests/mcp/session.mjs
-node tests/mcp/session.mjs challenge:read
-node tests/mcp/session.mjs "challenge:read entries:write offline_access" claude
+node --experimental-strip-types tests/mcp/session.mjs
+node --experimental-strip-types tests/mcp/session.mjs challenge:read
+node --experimental-strip-types tests/mcp/session.mjs "challenge:read entries:write offline_access" claude

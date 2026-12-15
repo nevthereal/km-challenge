@@ -25,7 +25,9 @@ insert into challenge_member(id,user_id,challenge_id) values ('m','me','c');
 insert into discipline(id,name,challenge_id,factor) values ('row','Row','c',2),('bike','Bike','c',1);
 insert into entry(id,discipline_id,challenge_id,user_id,date,amount,created_at) values ('other','row','c','rival',current_date,15,now());
 SQL
-node node_modules/vite/bin/vite.js dev --port 5198 >"$tmp/server.log" 2>&1 &
+# Production Kit enforces form origin checks that the dev server skips.
+bun run build >"$tmp/build.log" 2>&1 || { tail -40 "$tmp/build.log"; exit 1; }
+PORT=5198 ORIGIN="$BETTER_AUTH_URL" bun ./build >"$tmp/server.log" 2>&1 &
 pid=$!
 for i in {1..60}; do
   kill -0 "$pid" || { cat "$tmp/server.log"; exit 1; }

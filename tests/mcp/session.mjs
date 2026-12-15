@@ -24,7 +24,25 @@ const post = (path, body, headers = {}) =>
 		headers: { 'content-type': 'application/json', origin, ...headers },
 		body: JSON.stringify(body)
 	}).then(json);
-assert.equal((await fetch(resource, { method: 'POST' })).status, 401);
+assert.equal(
+	(await fetch(resource, { method: 'POST', headers: { 'content-type': 'application/json' } }))
+		.status,
+	401
+);
+// The OAuth exception must never apply to a browser form or another route.
+for (const [path, headers] of [
+	['token', { origin: 'https://other.example' }],
+	['token', { cookie }],
+	['token', { 'sec-fetch-site': 'cross-site' }],
+	['consent', {}]
+]) {
+	const response = await fetch(url + path, {
+		method: 'POST',
+		headers,
+		body: new URLSearchParams({ grant_type: 'authorization_code' })
+	});
+	assert.equal(response.status, 403);
+}
 const metadata = await fetch(origin + '/.well-known/oauth-protected-resource/api/mcp').then(json);
 assert.equal(metadata.resource, resource);
 const scope = process.argv[2] || 'challenge:read entries:write offline_access';
@@ -44,7 +62,7 @@ const { client_id, client_secret } = await post('register', {
 	scope
 });
 const code_verifier = randomBytes(48).toString('base64url');
-const auth = await fetch(
+const initial = await fetch(
 	url +
 		'authorize?' +
 		new URLSearchParams({
@@ -57,8 +75,24 @@ const auth = await fetch(
 			code_challenge_method: 'S256',
 			code_challenge: createHash('sha256').update(code_verifier).digest('base64url')
 		}),
-	{ headers: { cookie, 'sec-fetch-mode': 'navigate', accept: 'text/html' }, redirect: 'manual' }
+	{ headers: { 'sec-fetch-mode': 'navigate', accept: 'text/html' }, redirect: 'manual' }
 );
+const login = new URL(initial.headers.get('location') || (await initial.json()).url, origin);
+assert.equal(login.pathname, '/mcp/login');
+const altered = new URL(login);
+altered.searchParams.set('state', 'changed');
+assert.equal((await fetch(altered, { redirect: 'manual' })).status, 400);
+const bridge = await fetch(login, { redirect: 'manual' });
+assert.equal(bridge.status, 303);
+const signin = new URL(bridge.headers.get('location'), origin);
+assert.equal(signin.pathname, '/signin');
+const resume = new URL(signin.searchParams.get('redirect'), origin);
+assert.equal(resume.pathname, '/api/auth/oauth2/authorize');
+assert.equal(resume.searchParams.get('state'), 'test123456789');
+const auth = await fetch(resume, {
+	headers: { cookie, 'sec-fetch-mode': 'navigate', accept: 'text/html' },
+	redirect: 'manual'
+});
 const next = new URL(auth.headers.get('location') || (await auth.clone().json()).url, origin);
 if (next.pathname != '/mcp/consent')
 	throw Error(

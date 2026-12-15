@@ -9,6 +9,8 @@ export default defineConfig({
 	server: { port: 5173, strictPort: true },
 	plugins: [
 		sveltekit({
+			// Origin checks run first in hooks.server.ts to support OAuth token POSTs.
+			csrf: { trustedOrigins: ['*'] },
 			preprocess: vitePreprocess(),
 			compilerOptions: { experimental: { async: true } },
 			experimental: { remoteFunctions: true },

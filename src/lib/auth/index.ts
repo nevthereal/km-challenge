@@ -17,7 +17,7 @@ import {
 } from '$app/env/private';
 
 const mcpPlugin = mcp({
-	loginPage: '/signin',
+	loginPage: '/mcp/login',
 	consentPage: '/mcp/consent',
 	scopes,
 	grantTypes: ['authorization_code', 'refresh_token'],

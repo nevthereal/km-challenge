@@ -171,7 +171,10 @@ test('authentication guards never inspect route-dependent request fields', () =>
 	assert.throws(() => guards.requireCompletedProfile('/clubs'), { status: 302 });
 });
 
+const authorization =
+	'/api/auth/oauth2/authorize?state=x%2By&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&scope=challenge%3Aread+entries%3Awrite';
 for (const [returnTo, expected] of [
+	[authorization, authorization],
 	['/clubs/abc?tab=history&year=2026', '/clubs/abc?tab=history&year=2026'],
 	['https://app.example//example.net', '/profile'],
 	['https://attacker.example/phish', '/profile'],

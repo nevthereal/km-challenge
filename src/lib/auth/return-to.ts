@@ -13,3 +13,18 @@ export function getLocalReturnTo(value: string | null, origin: string, fallback:
 
 	return fallback;
 }
+
+/** Keep the same local destination through Google login and new-user onboarding. */
+export function googleSignInOptions(url: {
+	origin: string;
+	searchParams: Pick<URLSearchParams, 'get'>;
+}) {
+	const returnTo = getLocalReturnTo(url.searchParams.get('redirect'), url.origin, '');
+	const onboarding = new URL('/profile/edit', url.origin);
+	if (returnTo) onboarding.searchParams.set('redirect', returnTo);
+	return {
+		provider: 'google' as const,
+		callbackURL: returnTo || '/',
+		newUserCallbackURL: onboarding.href
+	};
+}

@@ -1,3 +1,4 @@
+import { diagnostics } from './diagnostics.ts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { and, eq, gte, lte, desc, sql, getColumns } from 'drizzle-orm';
 import { z } from 'zod';
@@ -36,8 +37,7 @@ async function result(run: () => Promise<unknown>) {
 		const data = await run();
 		return { content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
 	} catch (error) {
-		if (!(error instanceof InputError))
-			console.error('MCP operation failed', error instanceof Error ? error.name : 'unknown');
+		if (!(error instanceof InputError)) console.error('MCP operation failed', diagnostics(error));
 		return {
 			isError: true,
 			content: [

@@ -34,3 +34,4 @@ for i in {1..60}; do
 done
 node tests/mcp/session.mjs
 node tests/mcp/session.mjs challenge:read
+node tests/mcp/session.mjs "challenge:read entries:write offline_access" claude

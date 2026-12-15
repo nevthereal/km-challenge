@@ -1,9 +1,12 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
+const claude = process.argv[3] === 'claude';
 const origin = process.env.BETTER_AUTH_URL,
 	url = origin + '/api/auth/oauth2/',
 	resource = origin + '/api/mcp',
-	redirect_uri = 'https://chatgpt.com/connector_platform_oauth_redirect';
+	redirect_uri = claude
+		? 'https://claude.ai/api/mcp/auth_callback'
+		: 'https://chatgpt.com/connector_platform_oauth_redirect';
 const cookie =
 	'better-auth.session_token=' +
 	encodeURIComponent(
@@ -25,10 +28,17 @@ assert.equal((await fetch(resource, { method: 'POST' })).status, 401);
 const metadata = await fetch(origin + '/.well-known/oauth-protected-resource/api/mcp').then(json);
 assert.equal(metadata.resource, resource);
 const scope = process.argv[2] || 'challenge:read entries:write offline_access';
-const { client_id } = await post('register', {
+if (claude) {
+	const root = await fetch(origin + '/.well-known/oauth-protected-resource').then(json);
+	assert.deepEqual(root, metadata);
+	const discovery = await fetch(origin + '/.well-known/oauth-authorization-server').then(json);
+	assert.equal(discovery.issuer, root.authorization_servers[0]);
+	assert.equal(discovery.registration_endpoint, url + 'register');
+}
+const { client_id, client_secret } = await post('register', {
 	redirect_uris: [redirect_uri],
-	client_name: 'Test',
-	token_endpoint_auth_method: 'none',
+	client_name: claude ? 'Claude' : 'ChatGPT',
+	token_endpoint_auth_method: claude ? 'client_secret_post' : 'none',
 	grant_types: ['authorization_code', 'refresh_token'],
 	response_types: ['code'],
 	scope
@@ -64,10 +74,11 @@ const consent = await post(
 	{ cookie }
 );
 const code = new URL(consent.url).searchParams.get('code');
-const token = await fetch(url + 'token', {
+let token = await fetch(url + 'token', {
 	method: 'POST',
 	body: new URLSearchParams({
 		code,
+		...(claude ? { client_secret } : {}),
 		client_id,
 		redirect_uri,
 		grant_type: 'authorization_code',
@@ -75,6 +86,20 @@ const token = await fetch(url + 'token', {
 		resource
 	})
 }).then(json);
+if (claude) {
+	assert.ok(client_secret && token.refresh_token);
+	token = await fetch(url + 'token', {
+		method: 'POST',
+		body: new URLSearchParams({
+			grant_type: 'refresh_token',
+			refresh_token: token.refresh_token,
+			client_id,
+			client_secret,
+			resource
+		})
+	}).then(json);
+	assert.ok(token.access_token);
+}
 const rpc = async (method, params = {}) => {
 	const r = await fetch(resource, {
 		method: 'POST',

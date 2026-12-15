@@ -1,3 +1,4 @@
+import { googleSignInOptions, getLocalReturnTo } from '../../src/lib/auth/return-to.ts';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 const claude = process.argv[3] === 'claude';
@@ -86,7 +87,19 @@ const bridge = await fetch(login, { redirect: 'manual' });
 assert.equal(bridge.status, 303);
 const signin = new URL(bridge.headers.get('location'), origin);
 assert.equal(signin.pathname, '/signin');
-const resume = new URL(signin.searchParams.get('redirect'), origin);
+const options = googleSignInOptions(signin);
+const onboarding = new URL(options.newUserCallbackURL);
+assert.equal(onboarding.pathname, '/profile/edit');
+const afterProfile = getLocalReturnTo(onboarding.searchParams.get('redirect'), origin, '/profile');
+assert.equal(afterProfile, options.callbackURL);
+const social = await fetch(origin + '/api/auth/sign-in/social', {
+	method: 'POST',
+	headers: { origin, 'content-type': 'application/json' },
+	body: JSON.stringify({ ...options, disableRedirect: true })
+}).then(json);
+assert.equal(new URL(social.url).hostname, 'accounts.google.com');
+// Simulate Google returning a signed-in session, covering both callback paths.
+const resume = new URL(claude ? afterProfile : options.callbackURL, origin);
 assert.equal(resume.pathname, '/api/auth/oauth2/authorize');
 assert.equal(resume.searchParams.get('state'), 'test123456789');
 const auth = await fetch(resume, {

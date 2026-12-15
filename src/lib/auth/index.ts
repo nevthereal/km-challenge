@@ -1,5 +1,8 @@
 import { betterAuth } from 'better-auth';
-import { dev } from '$app/env';
+import { mcp } from '@better-auth/mcp';
+import { jwt } from 'better-auth/plugins';
+import { resource, scopes, issuer } from '../server/mcp/config';
+import { building, dev } from '$app/env';
 import { getAuthBaseURL } from './base-url';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
@@ -13,8 +16,26 @@ import {
 	GOOGLE_CLIENT_SECRET
 } from '$app/env/private';
 
+const mcpPlugin = mcp({
+	loginPage: '/signin',
+	consentPage: '/mcp/consent',
+	scopes,
+	grantTypes: ['authorization_code', 'refresh_token'],
+	resource,
+	allowDynamicClientRegistration: true,
+	allowUnauthenticatedClientRegistration: true,
+	clientRegistrationRequirePKCE: true,
+	clientRegistrationDefaultScopes: scopes,
+	accessTokenExpiresIn: 900
+});
+
 export const auth = betterAuth({
-	plugins: [sveltekitCookies(getRequestEvent)],
+	plugins: [
+		jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
+		// The provider seeds its resource on init. Route analysis must never write to the database.
+		building ? { ...mcpPlugin, init: undefined } : mcpPlugin,
+		sveltekitCookies(getRequestEvent)
+	],
 	baseURL: getAuthBaseURL(dev, BETTER_AUTH_URL),
 	database: drizzleAdapter(db, {
 		provider: 'pg',

@@ -4,6 +4,8 @@ import {
 	text,
 	timestamp,
 	boolean,
+	integer,
+	jsonb,
 	pgEnum,
 	numeric,
 	date,
@@ -230,3 +232,138 @@ export const challengeMember = pgTable(
 		index('challenge_member_challenge_id_idx').on(table.challengeId)
 	]
 );
+export const jwks = pgTable('jwks', {
+	id: text().primaryKey(),
+	publicKey: text().notNull(),
+	privateKey: text().notNull(),
+	createdAt: timestamp().notNull(),
+	expiresAt: timestamp(),
+	alg: text(),
+	crv: text()
+});
+export const oauthClient = pgTable('oauth_client', {
+	id: text().primaryKey(),
+	clientId: text().notNull().unique(),
+	clientSecret: text(),
+	clientDiscoveryId: text(),
+	disabled: boolean(),
+	skipConsent: boolean(),
+	enableEndSession: boolean(),
+	subjectType: text(),
+	scopes: text().array(),
+	clientCredentialsScopes: text().array(),
+	userId: text().references(() => user.id, { onDelete: 'cascade' }),
+	createdAt: timestamp(),
+	updatedAt: timestamp(),
+	name: text(),
+	uri: text(),
+	icon: text(),
+	contacts: text().array(),
+	tos: text(),
+	policy: text(),
+	softwareId: text(),
+	softwareVersion: text(),
+	softwareStatement: text(),
+	redirectUris: text().array().notNull(),
+	postLogoutRedirectUris: text().array(),
+	backchannelLogoutUri: text(),
+	backchannelLogoutSessionRequired: boolean(),
+	tokenEndpointAuthMethod: text(),
+	applicationType: text(),
+	jwks: text(),
+	jwksUri: text(),
+	grantTypes: text().array(),
+	responseTypes: text().array(),
+	requirePKCE: boolean(),
+	dpopBoundAccessTokens: boolean(),
+	referenceId: text(),
+	metadata: jsonb()
+});
+export const oauthResource = pgTable('oauth_resource', {
+	id: text().primaryKey(),
+	identifier: text().notNull().unique(),
+	name: text().notNull(),
+	accessTokenTtl: integer(),
+	refreshTokenTtl: integer(),
+	signingAlgorithm: text(),
+	signingKeyId: text(),
+	allowedScopes: text().array(),
+	customClaims: jsonb(),
+	dpopBoundAccessTokensRequired: boolean(),
+	disabled: boolean(),
+	createdAt: timestamp(),
+	updatedAt: timestamp(),
+	policyVersion: integer(),
+	metadata: jsonb()
+});
+export const oauthClientResource = pgTable('oauth_client_resource', {
+	id: text().primaryKey(),
+	clientId: text()
+		.notNull()
+		.references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+	resourceId: text()
+		.notNull()
+		.references(() => oauthResource.identifier, { onDelete: 'cascade' }),
+	metadata: jsonb(),
+	createdAt: timestamp()
+});
+export const oauthRefreshToken = pgTable('oauth_refresh_token', {
+	id: text().primaryKey(),
+	token: text().notNull().unique(),
+	clientId: text()
+		.notNull()
+		.references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+	sessionId: text().references(() => session.id, { onDelete: 'set null' }),
+	userId: text()
+		.notNull()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	referenceId: text(),
+	authorizationCodeId: text(),
+	resources: text().array(),
+	requestedUserInfoClaims: text().array(),
+	expiresAt: timestamp().notNull(),
+	createdAt: timestamp().notNull(),
+	revoked: timestamp(),
+	rotatedAt: timestamp(),
+	rotationReplayResponse: text(),
+	rotationReplayExpiresAt: timestamp(),
+	authTime: timestamp(),
+	confirmation: jsonb(),
+	scopes: text().array().notNull()
+});
+export const oauthAccessToken = pgTable('oauth_access_token', {
+	id: text().primaryKey(),
+	token: text().notNull().unique(),
+	clientId: text()
+		.notNull()
+		.references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+	sessionId: text().references(() => session.id, { onDelete: 'set null' }),
+	userId: text().references(() => user.id, { onDelete: 'cascade' }),
+	referenceId: text(),
+	authorizationCodeId: text(),
+	resources: text().array(),
+	requestedUserInfoClaims: text().array(),
+	refreshId: text().references(() => oauthRefreshToken.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp().notNull(),
+	createdAt: timestamp().notNull(),
+	revoked: timestamp(),
+	confirmation: jsonb(),
+	scopes: text().array().notNull()
+});
+export const oauthConsent = pgTable('oauth_consent', {
+	id: text().primaryKey(),
+	clientId: text()
+		.notNull()
+		.references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+	userId: text().references(() => user.id, { onDelete: 'cascade' }),
+	referenceId: text(),
+	resources: text().array(),
+	requestedUserInfoClaims: text().array(),
+	scopes: text().array().notNull(),
+	createdAt: timestamp().notNull(),
+	updatedAt: timestamp().notNull()
+});
+export const oauthClientAssertion = pgTable('oauth_client_assertion', {
+	id: text().primaryKey(),
+	expiresAt: timestamp().notNull()
+});

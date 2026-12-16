@@ -12,13 +12,13 @@
 	{@const data = await membersPage}
 	<main>
 		<h1 class="h1 mb-4">Mitglieder</h1>
-		<ul class="list-inside list-disc">
+		<ul class="bg-card divide-y rounded-3xl border px-5">
 			{#each data.members as member (member.id)}
 				{@const { user } = member}
 				{#if user}
 					<li>
 						<a
-							class="link"
+							class="font-heading hover:text-primary block py-4 font-semibold wrap-anywhere"
 							href={resolve('/clubs/[clubId]/challenge/[challengeId]/members/[memberId]', {
 								clubId,
 								challengeId,
@@ -27,7 +27,7 @@
 						>
 							{user.name}
 							{#if data.admins.some((admin) => admin.userId === user.id)}
-								<span>(Admin)</span>
+								<span class="bg-muted ml-2 rounded-full px-3 py-1 text-xs">Admin</span>
 							{/if}
 						</a>
 					</li>

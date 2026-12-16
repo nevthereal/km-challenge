@@ -1,28 +1,38 @@
 <script lang="ts">
 	import { RangeCalendar as RangeCalendarPrimitive } from 'bits-ui';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowLeftIcon } from '@hugeicons/core-free-icons';
+	import { buttonVariants, type ButtonVariant } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
 		class: className,
 		children,
+		variant = 'ghost',
 		...restProps
-	}: RangeCalendarPrimitive.PrevButtonProps = $props();
+	}: RangeCalendarPrimitive.PrevButtonProps & {
+		variant?: ButtonVariant;
+	} = $props();
 </script>
 
 {#snippet Fallback()}
-	<ChevronLeft class="size-4" />
+	<HugeiconsIcon icon={ArrowLeftIcon} strokeWidth={2} class={cn('cn-rtl-flip size-4', className)} />
 {/snippet}
 
 <RangeCalendarPrimitive.PrevButton
 	bind:ref
 	class={cn(
-		buttonVariants({ variant: 'outline' }),
-		'size-7 bg-transparent p-0 opacity-50 hover:opacity-100',
+		buttonVariants({ variant }),
+		'size-(--cell-size) bg-transparent p-0 select-none disabled:opacity-50',
+		'rtl:rotate-180',
 		className
 	)}
-	children={children || Fallback}
 	{...restProps}
-/>
+>
+	{#if children}
+		{@render children?.()}
+	{:else}
+		{@render Fallback()}
+	{/if}
+</RangeCalendarPrimitive.PrevButton>

@@ -9,7 +9,7 @@
 </script>
 
 <h1 class="h1">Club Erstellen</h1>
-<form {...createClubForm} class="max-w-sm">
+<form {...createClubForm} class="bg-card mt-6 max-w-md space-y-5 rounded-3xl border p-6">
 	<Field.Field>
 		<Field.Label for="club-name">Name</Field.Label>
 		<Input id="club-name" {...createClubForm.fields.name.as('text')} />

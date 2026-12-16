@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FormSelect from '#lib/components/FormSelect.svelte';
+	import DatePicker from '#lib/components/DatePicker.svelte';
 	import { getEntryDefaultDate, toUtcDateInputValue } from '#lib/date-input.ts';
 	import { PlusCircle } from '@lucide/svelte';
 	import { createEntryForm } from '#lib/remote/challenges.remote.ts';
@@ -76,7 +78,7 @@
 			</p>
 
 			<div class="flex gap-4 max-sm:flex-col">
-				<Field.Field class="w-24 sm:w-32">
+				<Field.Field class="w-full sm:w-32">
 					<Field.Label for="entry-amount-{challenge.id}">Kilometer</Field.Label>
 					<Input
 						id="entry-amount-{challenge.id}"
@@ -88,18 +90,14 @@
 					{/each}
 				</Field.Field>
 
-				<Field.Field class="flex-1">
+				<Field.Field class="min-w-0 flex-1">
 					<Field.Label for="entry-discipline-{challenge.id}">Disziplin</Field.Label>
-					<select
+					<FormSelect
 						id="entry-discipline-{challenge.id}"
-						class="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-						{...entryForm.fields.disciplineId.as('select')}
-					>
-						<option value="" disabled={disciplines.length > 0}>Disziplin wählen</option>
-						{#each disciplines as discipline (discipline.id)}
-							<option value={discipline.id}>{discipline.name} (x{discipline.factor})</option>
-						{/each}
-					</select>
+						field={entryForm.fields.disciplineId}
+						options={disciplines.map((d) => ({ value: d.id, label: `${d.name} (x${d.factor})` }))}
+						placeholder="Disziplin wählen"
+					/>
 					{#each entryForm.fields.disciplineId.issues() as issue, index (`entry-discipline-${challenge.id}-${index}-${issue.message}`)}
 						<Field.Error>{issue.message}</Field.Error>
 					{/each}
@@ -108,11 +106,11 @@
 
 			<Field.Field>
 				<Field.Label for="entry-date-{challenge.id}">Datum der Aktivität</Field.Label>
-				<Input
+				<DatePicker
 					id="entry-date-{challenge.id}"
 					min={toUtcDateInputValue(challenge.startsAt)}
 					max={toUtcDateInputValue(challenge.endsAt)}
-					{...entryForm.fields.date.as('date')}
+					field={entryForm.fields.date}
 				/>
 				{#each entryForm.fields.date.issues() as issue, index (`entry-date-${challenge.id}-${index}-${issue.message}`)}
 					<Field.Error>{issue.message}</Field.Error>

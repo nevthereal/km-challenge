@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormSelect from '#lib/components/FormSelect.svelte';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Input } from '#lib/components/ui/input//index.ts';
 	import { gender, roles } from '#lib/db/schema.ts';
@@ -30,15 +31,12 @@
 
 	<Field.Field>
 		<Field.Label for="role">Kategorie</Field.Label>
-		<select
+		<FormSelect
 			id="role"
-			class="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-			{...updateProfile.fields.role.as('select')}
-		>
-			{#each roles.enumValues as role (role)}
-				<option value={role}>{role}</option>
-			{/each}
-		</select>
+			field={updateProfile.fields.role}
+			options={roles.enumValues.map((value) => ({ value, label: value }) as const)}
+			placeholder="Kategorie wählen"
+		/>
 		{#each updateProfile.fields.role.issues() as issue, index (`profile-role-${index}-${issue.message}`)}
 			<Field.Error>{issue.message}</Field.Error>
 		{/each}
@@ -46,15 +44,12 @@
 
 	<Field.Field>
 		<Field.Label for="gender">Geschlecht</Field.Label>
-		<select
+		<FormSelect
 			id="gender"
-			class="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-			{...updateProfile.fields.gender.as('select')}
-		>
-			{#each gender.enumValues as value (value)}
-				<option {value}>{value}</option>
-			{/each}
-		</select>
+			field={updateProfile.fields.gender}
+			options={gender.enumValues.map((value) => ({ value, label: value }) as const)}
+			placeholder="Geschlecht wählen"
+		/>
 		{#each updateProfile.fields.gender.issues() as issue, index (`profile-gender-${index}-${issue.message}`)}
 			<Field.Error>{issue.message}</Field.Error>
 		{/each}

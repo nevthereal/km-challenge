@@ -1,7 +1,8 @@
 <script lang="ts">
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { Select as SelectPrimitive, type WithoutChildrenOrChild } from 'bits-ui';
-	import { cn } from '#lib/utils.js';
+	import { Select as SelectPrimitive } from 'bits-ui';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowDown01Icon } from '@hugeicons/core-free-icons';
+	import { cn, type WithoutChildrenOrChild } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
@@ -12,8 +13,12 @@
 
 <SelectPrimitive.ScrollDownButton
 	bind:ref
-	class={cn('flex cursor-default items-center justify-center py-1', className)}
+	data-slot="select-scroll-down-button"
+	class={cn(
+		"bg-popover z-10 flex cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
+		className
+	)}
 	{...restProps}
 >
-	<ChevronDown class="size-4" />
+	<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
 </SelectPrimitive.ScrollDownButton>

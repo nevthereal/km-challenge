@@ -8,7 +8,7 @@
 	await joinClubPage;
 </script>
 
-<main class="flex flex-col items-center">
+<main class="bg-card mx-auto flex max-w-md flex-col items-center rounded-3xl border p-6 sm:p-10">
 	<h1 class="h1 mb-4">Club beitreten</h1>
 	<form {...joinClubByCodeForm} class="flex w-full max-w-sm flex-col space-y-6">
 		<Field.Field>

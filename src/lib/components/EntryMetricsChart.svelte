@@ -24,11 +24,11 @@
 	const chartConfig = {
 		kilometres: {
 			label: 'Kilometer',
-			color: '#38bdf8'
+			color: 'var(--chart-3)'
 		},
 		points: {
 			label: 'Punkte',
-			color: '#f59e0b'
+			color: 'var(--primary)'
 		}
 	} satisfies ChartConfig;
 
@@ -104,7 +104,7 @@
 						]}
 						props={{
 							spline: { strokeWidth: 3 },
-							points: { r: isMobile ? 3 : 4, stroke: 'hsl(var(--background))', strokeWidth: 2 },
+							points: { r: isMobile ? 3 : 4, stroke: 'var(--background)', strokeWidth: 2 },
 							tooltip: {
 								hideTotal: true
 							},

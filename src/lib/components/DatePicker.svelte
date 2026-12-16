@@ -1,69 +1,58 @@
 <script lang="ts">
-	import CalendarIcon from '@lucide/svelte/icons/calendar';
-	import {
-		type DateValue,
-		DateFormatter,
-		getLocalTimeZone,
-		parseDate
-	} from '@internationalized/date';
-	import { cn } from '#lib/utils.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Popover from '#lib/components/ui/popover/index.js';
-	import { RangeCalendar } from './ui/range-calendar';
-
-	const df = new DateFormatter('de', {
-		dateStyle: 'long'
-	});
+	import type { RemoteFormField } from '$app/server';
+	import { parseDate } from '@internationalized/date';
+	import { CalendarDays } from '@lucide/svelte';
+	import { Calendar } from './ui/calendar';
+	import * as Popover from './ui/popover';
+	import { buttonVariants } from './ui/button';
 
 	let {
-		startValue = $bindable<DateValue | undefined>(),
-		endValue = $bindable<DateValue | undefined>(),
-		startName,
-		endName
+		id,
+		field,
+		min,
+		max
+	}: {
+		id: string;
+		field: RemoteFormField<string>;
+		min?: string;
+		max?: string;
 	} = $props();
 
-	let value = $state({ start: startValue, end: endValue });
-
-	$effect(() => {
-		value.start = startValue ? parseDate(startValue.toString()) : undefined;
-		value.end = endValue ? parseDate(endValue.toString()) : undefined;
-	});
+	let open = $state(false);
+	const date = $derived(field.value());
+	const selected = $derived(date ? parseDate(date) : undefined);
+	const format = new Intl.DateTimeFormat('de-CH', { dateStyle: 'medium', timeZone: 'UTC' });
 </script>
 
-<Popover.Root>
-	<Popover.Trigger class="w-auto">
-		{#snippet child({ props })}
-			<Button
-				variant="outline"
-				class={cn('justify-start text-left font-normal', !value && 'text-muted-foreground')}
-				{...props}
-			>
-				<CalendarIcon class="mr-2 size-4" />
-				{#if value && value.start}
-					{#if value.end}
-						{df.format(value.start.toDate(getLocalTimeZone()))} - {df.format(
-							value.end.toDate(getLocalTimeZone())
-						)}
-					{:else}
-						{df.format(value.start.toDate(getLocalTimeZone()))}
-					{/if}
-				{:else if startValue}
-					{df.format(startValue.toDate(getLocalTimeZone()))}
-				{:else}
-					Start- und Enddatum
-				{/if}
-				<input hidden value={startValue} name={startName} />
-				<input hidden value={endValue} name={endName} />
-			</Button>
-		{/snippet}
+<input {...field.as('hidden', date ?? '')} />
+<Popover.Root bind:open>
+	<Popover.Trigger
+		{id}
+		type="button"
+		class={buttonVariants({ variant: 'outline', class: 'h-11 w-full justify-start gap-2 px-4' })}
+	>
+		<CalendarDays />{selected ? format.format(selected.toDate('UTC')) : 'Datum wählen'}
 	</Popover.Trigger>
-	<Popover.Content class="w-auto p-0">
-		<RangeCalendar
-			bind:value
-			onValueChange={(v) => {
-				if (v) {
-					startValue = v.start;
-					endValue = v.end;
+	<Popover.Content
+		align="start"
+		collisionPadding={8}
+		class="max-h-(--bits-popover-content-available-height) w-auto overflow-auto p-0"
+	>
+		<Calendar
+			type="single"
+			locale="de-CH"
+			weekStartsOn={1}
+			captionLayout="dropdown"
+			initialFocus
+			preventDeselect
+			class="[--cell-size:min(10vw,2.5rem)]"
+			value={selected}
+			minValue={min ? parseDate(min) : undefined}
+			maxValue={max ? parseDate(max) : undefined}
+			onValueChange={(day) => {
+				if (day) {
+					field.set(day.toString());
+					open = false;
 				}
 			}}
 		/>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MinusCircle, PlusCircle } from '@lucide/svelte';
 	import { addDisciplinesForm } from '#lib/remote/challenges.remote.ts';
-	import { Button } from './ui/button';
+	import { Button, buttonVariants } from './ui/button';
 	import * as Field from './ui/field';
 	import { Input } from './ui/input';
 	import * as Sheet from './ui/sheet';
@@ -43,18 +43,18 @@
 </script>
 
 <Sheet.Root bind:open={sheetOpen}>
-	<Sheet.Trigger class="mt-2">
-		<Button variant="outline">Diszipline hinzufügen</Button>
+	<Sheet.Trigger class={buttonVariants({ variant: 'outline', class: 'mt-2' })}
+		>Disziplin hinzufügen
 	</Sheet.Trigger>
 	<Sheet.Content>
 		<Sheet.Header>
-			<Sheet.Title>Diszipline hinzufügen</Sheet.Title>
+			<Sheet.Title>Disziplin hinzufügen</Sheet.Title>
 		</Sheet.Header>
 
-		<form {...disciplineForm.enhance(onsubmit)} class="mt-6 space-y-4">
+		<form {...disciplineForm.enhance(onsubmit)} class="space-y-4 px-6 pb-6">
 			{#each disciplines as _, i (i)}
 				<div class="flex items-end gap-4">
-					<div class="grid flex-1 gap-4 md:grid-cols-2">
+					<div class="grid min-w-0 flex-1 gap-4 md:grid-cols-2">
 						<Field.Field>
 							<Field.Label for="discipline-name-{challengeId}-{i}">Name</Field.Label>
 							<Input
@@ -101,7 +101,7 @@
 				</p>
 			{/if}
 
-			<div class="flex gap-3">
+			<div class="flex flex-wrap gap-3">
 				<Button
 					type="button"
 					variant="outline"

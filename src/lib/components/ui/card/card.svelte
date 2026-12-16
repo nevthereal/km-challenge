@@ -1,19 +1,24 @@
 <script lang="ts">
-	import type { WithElementRef } from 'bits-ui';
+	import { cn, type WithElementRef } from '#lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
-	import { cn } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
 		class: className,
 		children,
+		size = 'default',
 		...restProps
-	}: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
+	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & { size?: 'default' | 'sm' } = $props();
 </script>
 
 <div
 	bind:this={ref}
-	class={cn('bg-card text-card-foreground rounded-lg border shadow-xs', className)}
+	data-slot="card"
+	data-size={size}
+	class={cn(
+		'bg-card text-card-foreground ring-foreground/5 dark:ring-foreground/10 group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-4xl py-(--card-spacing) text-sm shadow-md ring-1 [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-4xl *:[img:last-child]:rounded-b-4xl',
+		className
+	)}
 	{...restProps}
 >
 	{@render children?.()}

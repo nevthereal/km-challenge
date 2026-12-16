@@ -37,7 +37,7 @@
 			}).format(entry.date)}</Card.Title
 		>
 	</Card.Header>
-	<Card.Content class="flex items-center justify-between">
+	<Card.Content class="flex items-center justify-between gap-3">
 		<p>
 			{(Number(entry.amount) * Number(discipline?.factor ?? 1)).toFixed(1)} Punkte
 			<span class="text-muted-foreground font-mono">({entry.amount}km)</span>
@@ -50,12 +50,15 @@
 
 {#snippet deleteDialog()}
 	<AlertDialog.Root bind:open>
-		<AlertDialog.Trigger class={buttonVariants({ variant: 'destructive', size: 'icon' })}>
+		<AlertDialog.Trigger
+			aria-label="Eintrag löschen"
+			class={buttonVariants({ variant: 'destructive', size: 'icon' })}
+		>
 			<Trash />
 		</AlertDialog.Trigger>
 		<AlertDialog.Content>
 			<AlertDialog.Header>
-				<AlertDialog.Title>Disziplin löschen?</AlertDialog.Title>
+				<AlertDialog.Title>Eintrag löschen?</AlertDialog.Title>
 				<AlertDialog.Description
 					>Diese Aktion kann nicht rückgängig gemacht werden.</AlertDialog.Description
 				>

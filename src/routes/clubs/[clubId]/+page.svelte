@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateRangePicker from '#lib/components/DateRangePicker.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -218,7 +219,7 @@
 
 	<div class="mt-6">
 		<h2 class="mb-4 text-2xl font-bold">Aktive Challenges</h2>
-		<div class="grid gap-4 md:grid-cols-3">
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			<ClubAdmin {isAdmin}>
 				<Sheet.Root>
 					<Sheet.Trigger>
@@ -235,7 +236,7 @@
 						<Sheet.Header>
 							<Sheet.Title>Challenge erstellen</Sheet.Title>
 						</Sheet.Header>
-						<form {...createChallenge} class="mt-6 flex max-w-xl flex-col gap-4">
+						<form {...createChallenge} class="flex max-w-xl flex-col gap-4 px-6 pb-6">
 							<Field.Field>
 								<Field.Label for="challenge-name">Name</Field.Label>
 								<Input id="challenge-name" {...createChallenge.fields.name.as('text')} />
@@ -244,23 +245,20 @@
 								{/each}
 							</Field.Field>
 
-							<div class="grid gap-4 md:grid-cols-2">
-								<Field.Field>
-									<Field.Label for="challenge-start">Start</Field.Label>
-									<Input id="challenge-start" {...createChallenge.fields.startsAt.as('date')} />
-									{#each createChallenge.fields.startsAt.issues() as issue, index (`create-challenge-start-${index}-${issue.message}`)}
-										<Field.Error>{issue.message}</Field.Error>
-									{/each}
-								</Field.Field>
-
-								<Field.Field>
-									<Field.Label for="challenge-end">Ende</Field.Label>
-									<Input id="challenge-end" {...createChallenge.fields.endsAt.as('date')} />
-									{#each createChallenge.fields.endsAt.issues() as issue, index (`create-challenge-end-${index}-${issue.message}`)}
-										<Field.Error>{issue.message}</Field.Error>
-									{/each}
-								</Field.Field>
-							</div>
+							<Field.Field>
+								<Field.Label for="challenge-range">Zeitraum</Field.Label>
+								<DateRangePicker
+									id="challenge-range"
+									start={createChallenge.fields.startsAt}
+									end={createChallenge.fields.endsAt}
+								/>
+								{#each createChallenge.fields.startsAt.issues() as issue, index (`create-challenge-start-${index}-${issue.message}`)}
+									<Field.Error>{issue.message}</Field.Error>
+								{/each}
+								{#each createChallenge.fields.endsAt.issues() as issue, index (`create-challenge-end-${index}-${issue.message}`)}
+									<Field.Error>{issue.message}</Field.Error>
+								{/each}</Field.Field
+							>
 
 							<Button type="submit">Erstellen</Button>
 						</form>
@@ -278,7 +276,7 @@
 					<Card.Root>
 						<Card.Header>
 							<Card.Title>{challenge.name}</Card.Title>
-							<Card.Description class={cn(isChallengeActive(challenge) && 'text-green-500')}
+							<Card.Description class={cn(isChallengeActive(challenge) && 'text-muted-foreground')}
 								>{prettyDate(new Date(challenge.startsAt))} - {prettyDate(
 									new Date(challenge.endsAt)
 								)}</Card.Description
@@ -296,7 +294,7 @@
 
 		{#if pastChallenges.length > 0}
 			<h2 class="mt-8 mb-4 text-2xl font-bold">Vergangene Challenges</h2>
-			<div class="grid gap-4 md:grid-cols-3">
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each pastChallenges as challenge (challenge.id)}
 					<a
 						href={resolve('/clubs/[clubId]/challenge/[challengeId]', {

@@ -14,11 +14,11 @@
 	let { listItems, className }: Props = $props();
 </script>
 
-<ul class={className}>
+<ul class={['bg-card mt-4 divide-y rounded-3xl border px-5', className]}>
 	{#each listItems as item (item.name)}
-		<li>
+		<li class="flex flex-col gap-1 py-4 sm:flex-row sm:justify-between sm:gap-4">
 			<span class="text-muted-foreground font-medium">{item.name}:</span>
-			<span class="font-medium">{item.content}</span>
+			<span class="font-medium wrap-anywhere">{item.content}</span>
 		</li>
 	{/each}
 </ul>

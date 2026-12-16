@@ -17,11 +17,11 @@
 {#if data.user}
 	<div class="flex flex-col gap-8">
 		<div>
-			<p class="text-lg">Willkommen, {data.user.name}</p>
-			<h1 class="h1">Aktive Challenges:</h1>
+			<p class="text-muted-foreground mb-2">Willkommen, {data.user.name}</p>
+			<h1 class="h1">Aktive Challenges</h1>
 		</div>
 		{#each data.activeChallenges as currentChallenge (currentChallenge.id)}
-			<div class="border-border rounded-md border p-6">
+			<div class="bg-card rounded-3xl border p-4 shadow-sm sm:p-7">
 				<div class="mb-2 flex justify-between gap-4 max-md:flex-col">
 					<a
 						href={resolve(`clubs/${currentChallenge.clubId}/challenge/${currentChallenge.id}`)}
@@ -69,7 +69,7 @@
 									>
 								</Card.Header>
 								<Card.Footer>
-									<p class="mt-4 text-red-500">
+									<p class="text-primary mt-4">
 										{openChallenge.daysRemaining}
 										{openChallenge.daysRemaining === 1 ? 'Tag' : 'Tage'} noch
 									</p>
@@ -82,13 +82,48 @@
 		{/if}
 	</div>
 {:else}
-	<section>
-		<h1 class="mb-4 text-5xl font-extrabold">Willkommen!</h1>
-		<p>Auf der Kilometer-Challenge Website</p>
-		<h2 class="mt-4 font-medium">Wichtige Links:</h2>
-		<ul class="mt-2 list-inside list-disc">
-			<li><a class="link" href={resolve('signin')}>Einloggen</a></li>
-			<li><a class="link" href={resolve('clubs')}>Clubs</a></li>
-		</ul>
+	<section
+		class="bg-card relative isolate overflow-hidden rounded-4xl border px-6 pt-12 pb-48 sm:px-14 sm:pt-20 sm:pb-64"
+	>
+		<p class="font-heading text-primary text-xs font-bold tracking-[.2em] uppercase">
+			Kilometer Challenge
+		</p>
+		<h1 class="mt-5 text-4xl font-black tracking-tight sm:text-7xl">Jeder Kilometer<br />zählt.</h1>
+		<p class="text-muted-foreground mt-5 max-w-md sm:text-lg">
+			Sammle Kilometer für deinen Club und verfolge deinen Platz in der Rangliste.
+		</p>
+		<div class="mt-7 flex flex-wrap gap-3">
+			<Button size="lg" href={resolve('signin')}>Anmelden</Button><Button
+				size="lg"
+				variant="outline"
+				href={resolve('clubs')}>Clubs</Button
+			>
+		</div>
+		<svg
+			aria-hidden="true"
+			viewBox="0 0 1100 280"
+			preserveAspectRatio="none"
+			class="text-primary absolute inset-x-0 bottom-0 -z-10 h-44 w-full sm:h-64"
+		>
+			<path
+				fill="currentColor"
+				opacity=".09"
+				d="M0 180 170 102 330 160 520 72 680 110 885 10 1100 130V280H0Z"
+			/>
+			<path
+				fill="currentColor"
+				opacity=".19"
+				d="M0 204 245 125 430 198 695 85 770 110 1000 49 1100 100V280H0Z"
+			/>
+			<path fill="currentColor" d="M0 225Q220 135 400 216T810 173L1100 93V280H0Z" />
+			<path
+				stroke="var(--primary-foreground)"
+				stroke-width="3"
+				stroke-dasharray="9 7"
+				fill="none"
+				d="M180 280Q180 194 420 245T815 200L955 158"
+			/>
+			<circle cx="955" cy="158" r="8" fill="var(--primary-foreground)" />
+		</svg>
 	</section>
 {/if}

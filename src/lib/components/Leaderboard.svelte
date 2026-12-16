@@ -20,12 +20,14 @@
 	const leaderboard = $derived(getLeaderboard({ challengeId: currentChallenge.id, limit }));
 </script>
 
-<Table.Root class="max-md:portrait:hidden">
+<Table.Root
+	class="max-md:[&_td:nth-child(2)]:wrap-anywhere max-md:[&_td:nth-child(2)]:whitespace-normal [&_tr>:nth-child(3)]:text-right max-md:[&_tr>:nth-child(n+4)]:hidden"
+>
 	<Table.Header>
 		<Table.Row>
 			<Table.Head>Rang</Table.Head>
 			<Table.Head>Name</Table.Head>
-			<Table.Head>Punktzahl</Table.Head>
+			<Table.Head>Punkte</Table.Head>
 			<Table.Head>Ges.</Table.Head>
 			<Table.Head>Kat.</Table.Head>
 			<Table.Head>Zuletzt aktiv</Table.Head>
@@ -51,6 +53,11 @@
 								challengeId: currentChallenge.id,
 								memberId: competitor.id
 							})}>{competitor.name}</a
+						>
+						<span class="text-muted-foreground mt-1 block text-xs md:hidden"
+							>{competitor.gender} · {competitor.role} · {Intl.DateTimeFormat('de-CH').format(
+								new Date(competitor.lastActivity)
+							)}</span
 						></Table.Cell
 					>
 					<Table.Cell>{competitor.score}</Table.Cell>
@@ -84,6 +91,3 @@
 		{/snippet}
 	</svelte:boundary>
 </Table.Root>
-<p class="text-destructive my-4 hidden text-center font-mono italic max-md:portrait:block">
-	Bildschirm drehen um Tabelle anzuzeigen
-</p>

@@ -19,7 +19,9 @@
 <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 	<Card.Root class="border-primary/30 bg-primary/5 text-primary border border-dashed">
 		<a href={resolve('clubs/join')}>
-			<Card.Header><Card.Title class="mb-3 text-center">Club beitreten</Card.Title></Card.Header>
+			<Card.Header
+				><Card.Title level={2} class="mb-3 text-center">Club beitreten</Card.Title></Card.Header
+			>
 			<Card.Content class="flex justify-center"><PlusCircle size={36} /></Card.Content>
 		</a>
 	</Card.Root>
@@ -27,7 +29,7 @@
 		{#if club}
 			<Card.Root>
 				<a href={resolve(`clubs/${club.id}`)}>
-					<Card.Header><Card.Title>{club.name}</Card.Title></Card.Header>
+					<Card.Header><Card.Title level={2}>{club.name}</Card.Title></Card.Header>
 
 					<Card.Content class="text-muted-foreground mt-3 text-sm">
 						<p>{club.challenges.length || 'Keine'} Challenges</p>

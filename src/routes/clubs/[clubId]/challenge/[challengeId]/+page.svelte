@@ -6,6 +6,7 @@
 	import { getChallengeOverview, getChallengePageContext } from '#lib/remote/challenges.remote.ts';
 	import Badge from '#lib/components/ui/badge/badge.svelte';
 	import { prettyDate } from '#lib/utils.ts';
+	import { formatEntryNumber, formatEntryPoints } from '#lib/entry-format.ts';
 	import EntryMetricsChart from '#lib/components/EntryMetricsChart.svelte';
 
 	const clubId = $derived(page.params.clubId ?? '');
@@ -57,8 +58,6 @@
 		<h2 class="h2 mb-2">Neuste Aktivitäten</h2>
 		<ul class="space-y-2">
 			{#each overview.lastActivities as activity (activity.id)}
-				{@const points = Number(activity.amount) * Number(activity.discipline?.factor)}
-				{@const pointString = isNaN(points) ? 'gelöschte Disziplin' : `${points}p`}
 				<li class="mx-2">
 					<Badge class="mr-2 font-mono"
 						>{Intl.DateTimeFormat('de', { dateStyle: 'short', timeStyle: 'short' }).format(
@@ -75,9 +74,13 @@
 							})}>{activity.user?.name ?? 'Unbekannter/Gelöschter Benutzer'}</a
 						></span
 					>
-					{activity.amount}km ({pointString}) in {activity.discipline
-						? activity.discipline.name
-						: 'gelöschte Disziplin'} am {prettyDate(activity.date)}
+					{formatEntryNumber(activity.amount)}km
+					{#if activity.discipline}
+						({formatEntryPoints(activity.amount, activity.discipline.factor)}p)
+					{/if}
+					in {activity.discipline ? activity.discipline.name : 'gelöschte Disziplin'} am {prettyDate(
+						activity.date
+					)}
 				</li>
 			{:else}
 				<p>Noch keine Aktivitäten</p>

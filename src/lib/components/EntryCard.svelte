@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatEntryNumber, formatEntryPoints } from '#lib/entry-format.ts';
 	import { refreshAll } from '$app/navigation';
 	import { entry as dbEntry, discipline as dbDiscipline } from '#lib/db/schema.ts';
 	import { deleteEntryCommand } from '#lib/remote/challenges.remote.ts';
@@ -39,8 +40,8 @@
 	</Card.Header>
 	<Card.Content class="flex items-center justify-between gap-3">
 		<p>
-			{(Number(entry.amount) * Number(discipline?.factor ?? 1)).toFixed(1)} Punkte
-			<span class="text-muted-foreground font-mono">({entry.amount}km)</span>
+			{formatEntryPoints(entry.amount, discipline?.factor ?? '1')} Punkte
+			<span class="text-muted-foreground font-mono">({formatEntryNumber(entry.amount)}km)</span>
 		</p>
 		{#if edit}
 			{@render deleteDialog()}

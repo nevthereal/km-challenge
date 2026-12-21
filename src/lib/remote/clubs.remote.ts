@@ -4,7 +4,7 @@ import { checkAdmin, db } from '#lib/db/index.ts';
 import { club, clubAdmin, clubMember, inviteCode } from '#lib/db/schema.ts';
 import { createClub, editClub, joinClubByCode } from '#lib/zod.ts';
 import { requireCompletedProfile, requireCommandUser } from '#lib/server/request-user.ts';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 const clubIdSchema = z.string().min(1);
@@ -182,15 +182,14 @@ export const deleteClubCommand = command(clubIdSchema, async (clubId) => {
 export const leaveClubCommand = command(clubIdSchema, async (clubId) => {
 	const user = requireCommandUser();
 
-	const membership = await db.query.clubMember.findFirst({
-		where: { clubId, userId: user.id }
-	});
+	const removedMemberships = await db
+		.delete(clubMember)
+		.where(and(eq(clubMember.clubId, clubId), eq(clubMember.userId, user.id)))
+		.returning({ id: clubMember.id });
 
-	if (!membership) {
+	if (removedMemberships.length === 0) {
 		error(404, 'Du bist kein Mitglied dieses Clubs');
 	}
-
-	await db.delete(clubMember).where(eq(clubMember.id, membership.id));
 
 	void getClubsPage().refresh();
 

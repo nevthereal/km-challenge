@@ -37,9 +37,39 @@ function harness({
 			}
 		};
 	}
+	const writes = [];
+	const schema = {
+		entry: { table: 'entry', id: 'id', challengeId: 'challengeId', userId: 'userId' },
+		clubMember: { table: 'clubMember', id: 'id', clubId: 'clubId', userId: 'userId' }
+	};
+	const orm = {
+		and:
+			(...checks) =>
+			(row) =>
+				checks.every((check) => check(row)),
+		eq: (column, value) => (row) => row[column] === value
+	};
+	db.insert = ({ table }) => ({
+		values: async (values) => writes.push({ table, values })
+	});
+	db.delete = ({ table }) => ({
+		where: (predicate) => ({
+			returning: async () => {
+				const rows = records[table] ?? [];
+				const removed = rows.filter(predicate);
+				records[table] = rows.filter((row) => !predicate(row));
+				writes.push({ table, removed });
+				return removed;
+			}
+		})
+	});
 	const remote = (...args) => {
 		const callback = args.at(-1);
-		const fn = (...input) => callback(...input);
+		const fn = (...input) => {
+			const value = callback(...input);
+			if (value instanceof Promise) value.refresh = () => {};
+			return value;
+		};
 		return fn;
 	};
 	remote.batch = remote;
@@ -56,12 +86,12 @@ function harness({
 				throw Error('Page state accessed');
 			}
 		},
-		'#lib/utils.ts': dashboardDb
-			? load('src/lib/utils.ts', { '@sveltejs/kit': { redirect: http }, cn: {} })
-			: {},
+		'#lib/utils.ts': load('src/lib/utils.ts', { '@sveltejs/kit': { redirect: http }, cn: {} }),
 		'#lib/db/index.ts': {
 			db: { ...db, ...dashboardDb?.db },
 			checkAdmin: async () => true,
+			checkClubMembership: async (clubId, userId) =>
+				!!(await db.query.clubMember.findFirst({ where: { clubId, userId } })),
 			getLeaderBoard: {
 				execute: async () => {
 					calls.push('leaderboard');
@@ -69,19 +99,37 @@ function harness({
 				}
 			}
 		},
-		'#lib/db/schema.ts': dashboardDb?.schema ?? {},
+		'#lib/db/schema.ts': dashboardDb?.schema ?? schema,
 		'#lib/zod.ts': {},
 		'#lib/server/request-user.ts': {
 			requireCompletedProfile: requireUser,
 			requireCommandUser: requireUser,
 			getCurrentUser: () => user
 		},
-		'drizzle-orm': dashboardDb?.orm ?? {},
+		'drizzle-orm': dashboardDb?.orm ?? orm,
 		'@sveltejs/kit': { error: http, redirect: http, invalid: (issue) => http(400, issue) },
 		zod: { z },
 		'./clubs.remote': {}
 	});
-	return { handlers, calls };
+	const clubs = load('src/lib/remote/clubs.remote.ts', {
+		'$app/server': { command: remote, form: remote, query: remote },
+		'@sveltejs/kit': { error: http, redirect: http },
+		'#lib/db/index.ts': {
+			db: {
+				...db,
+				query: { ...db.query, clubMember: { ...db.query.clubMember, findMany: async () => [] } }
+			}
+		},
+		'#lib/db/schema.ts': schema,
+		'#lib/zod.ts': {},
+		'#lib/server/request-user.ts': {
+			requireCompletedProfile: requireUser,
+			requireCommandUser: requireUser
+		},
+		'drizzle-orm': orm,
+		zod: { z }
+	});
+	return { handlers, clubs, calls, writes };
 }
 // Apply the dashboard's actual join and WHERE predicates to small fixture tables.
 function dashboardAdapter(tables) {
@@ -243,16 +291,120 @@ for (const operation of [
 		);
 	});
 }
+function entryFixtures({ clubMember = true } = {}) {
+	return {
+		challenge: [
+			{
+				id: 'c',
+				clubId: 'club',
+				startsAt: new Date('2027-01-01T00:00:00Z'),
+				endsAt: new Date('2027-01-10T00:00:00Z')
+			}
+		],
+		challengeMember: [{ challengeId: 'c', userId: 'user' }],
+		clubMember: clubMember ? [{ id: 'member', clubId: 'club', userId: 'user' }] : [],
+		discipline: [{ id: 'd', challengeId: 'c' }],
+		entry: [{ id: 'e', challengeId: 'c', userId: 'user' }]
+	};
+}
+
+const activity = { challengeId: 'c', disciplineId: 'd', amount: 5, date: '2027-01-04' };
+const issues = { disciplineId: (message) => message };
+
 test('entry submission rejects a discipline from another challenge', async () => {
-	const { handlers } = harness({ records: { discipline: [{ id: 'd', challengeId: 'other' }] } });
-	await assert.rejects(
-		handlers.createEntryForm(
-			{ challengeId: 'c', disciplineId: 'd' },
-			{ disciplineId: (message) => message }
-		),
-		{ status: 400 }
-	);
+	const records = entryFixtures();
+	records.discipline[0].challengeId = 'other';
+	const { handlers, writes } = harness({ records });
+	await assert.rejects(handlers.createEntryForm(activity, issues), { status: 400 });
+	assert.deepEqual(writes, []);
 });
+
+test('entry writes require current membership in the challenge club', async () => {
+	const records = entryFixtures({ clubMember: false });
+	records.clubMember.push({ id: 'other-member', clubId: 'other', userId: 'user' });
+	const { handlers, calls, writes } = harness({ records });
+	await assert.rejects(handlers.createEntryForm(activity, issues), { status: 403 });
+	await assert.rejects(handlers.deleteEntryCommand({ challengeId: 'c', entryId: 'e' }), {
+		status: 403
+	});
+	assert.ok(calls.every(({ name }) => name === 'challenge' || name === 'clubMember'));
+	assert.deepEqual(writes, []);
+});
+
+test('current club members can log an activity when enrolled and delete their own entries', async (t) => {
+	t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-04T12:00:00Z') });
+	const { handlers, writes } = harness({ records: entryFixtures() });
+	await handlers.createEntryForm(activity, issues);
+	await handlers.deleteEntryCommand({ challengeId: 'c', entryId: 'e' });
+	assert.deepEqual(writes, [
+		{
+			table: 'entry',
+			values: { ...activity, amount: '5', date: new Date(activity.date), userId: 'user' }
+		},
+		{ table: 'entry', removed: [{ id: 'e', challengeId: 'c', userId: 'user' }] }
+	]);
+});
+
+test('logging still requires challenge enrollment and entry deletion still requires ownership', async () => {
+	const records = entryFixtures();
+	records.challengeMember = [];
+	records.entry[0].userId = 'another-member';
+	const { handlers } = harness({ records });
+	await assert.rejects(handlers.createEntryForm(activity, issues), { status: 403 });
+	await assert.rejects(handlers.deleteEntryCommand({ challengeId: 'c', entryId: 'e' }), {
+		status: 404
+	});
+	assert.equal(records.entry.length, 1);
+});
+
+test('leaving removes all of the current account membership rows for that club only', async () => {
+	const records = entryFixtures();
+	records.clubMember.push(
+		{ id: 'duplicate', clubId: 'club', userId: 'user' },
+		{ id: 'other-user', clubId: 'club', userId: 'other' },
+		{ id: 'other-club', clubId: 'other', userId: 'user' }
+	);
+	const { clubs } = harness({ records });
+	assert.deepEqual(await clubs.leaveClubCommand('club'), { redirect: '/clubs' });
+	assert.deepEqual(
+		records.clubMember.map(({ id }) => id),
+		['other-user', 'other-club']
+	);
+	assert.equal(records.challengeMember.length, 1);
+	assert.equal(records.entry.length, 1);
+});
+
+test('club administration requires both a current membership and an admin role in that club', async () => {
+	const builder = { prepare: () => ({}) };
+	for (const method of ['from', 'leftJoin', 'innerJoin', 'where', 'groupBy', 'orderBy', 'limit']) {
+		builder[method] = () => builder;
+	}
+	const db = { select: () => builder, query: {} };
+	const people = [
+		{ id: 'leader', clubId: 'club', userId: 'admin' },
+		{ id: 'member', clubId: 'club', userId: 'member' },
+		{ id: 'other-club', clubId: 'other', userId: 'former-admin' }
+	];
+	const roles = [people[0], { id: 'former-role', clubId: 'club', userId: 'former-admin' }];
+	const table = (rows) => ({
+		findFirst: async ({ where }) =>
+			rows.find((row) => Object.entries(where).every(([key, value]) => row[key] === value))
+	});
+	db.query = { clubMember: table(people), clubAdmin: table(roles) };
+	const sql = () => ({ as: () => null });
+	sql.placeholder = () => null;
+	const { checkAdmin } = load('src/lib/db/index.ts', {
+		'drizzle-orm/node-postgres': { drizzle: () => db },
+		'$app/env/private': {},
+		'./relations': {},
+		'./schema': { entry: {}, discipline: {}, user: {} },
+		'drizzle-orm': { sql, eq: () => null, desc: () => null }
+	});
+	assert.equal(await checkAdmin('club', 'admin'), true);
+	assert.equal(await checkAdmin('club', 'member'), false);
+	assert.equal(await checkAdmin('club', 'former-admin'), false);
+});
+
 test('authentication guards never inspect route-dependent request fields', () => {
 	const event = { locals: { user: null } };
 	for (const key of ['url', 'params', 'route'])

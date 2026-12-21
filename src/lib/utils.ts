@@ -78,6 +78,8 @@ export function isChallengePast(challenge: { startsAt: Date; endsAt: Date }): bo
 	return now > end;
 }
 
+export const ENTRY_GRACE_PERIOD_DAYS = 2;
+
 /**
  * Calculates the number of days remaining for entry submissions (grace period)
  * Returns the number of days until entries can no longer be added (grace period ends)
@@ -86,7 +88,7 @@ export function isChallengePast(challenge: { startsAt: Date; endsAt: Date }): bo
 export function getDaysRemainingForEntry(challenge: { endsAt: Date }): number {
 	const now = new Date();
 	const gracePeriodEnd = new Date(challenge.endsAt);
-	gracePeriodEnd.setUTCDate(gracePeriodEnd.getUTCDate() + 2);
+	gracePeriodEnd.setUTCDate(gracePeriodEnd.getUTCDate() + ENTRY_GRACE_PERIOD_DAYS);
 	gracePeriodEnd.setUTCHours(23, 59, 59, 999);
 
 	const millisecondsRemaining = gracePeriodEnd.getTime() - now.getTime();

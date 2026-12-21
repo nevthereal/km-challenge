@@ -20,7 +20,11 @@ function load(file, dependencies) {
 function http(status, message) {
 	throw Object.assign(new Error(message), { status });
 }
-function harness({ user = { id: 'user', completedProfile: true }, records = {} } = {}) {
+function harness({
+	user = { id: 'user', completedProfile: true },
+	records = {},
+	dashboardDb
+} = {}) {
 	const calls = [];
 	const db = { query: {} };
 	for (const name of ['challenge', 'challengeMember', 'clubMember', 'discipline', 'entry']) {
@@ -52,9 +56,11 @@ function harness({ user = { id: 'user', completedProfile: true }, records = {} }
 				throw Error('Page state accessed');
 			}
 		},
-		'#lib/utils.ts': {},
+		'#lib/utils.ts': dashboardDb
+			? load('src/lib/utils.ts', { '@sveltejs/kit': { redirect: http }, cn: {} })
+			: {},
 		'#lib/db/index.ts': {
-			db,
+			db: { ...db, ...dashboardDb?.db },
 			checkAdmin: async () => true,
 			getLeaderBoard: {
 				execute: async () => {
@@ -63,20 +69,113 @@ function harness({ user = { id: 'user', completedProfile: true }, records = {} }
 				}
 			}
 		},
-		'#lib/db/schema.ts': {},
+		'#lib/db/schema.ts': dashboardDb?.schema ?? {},
 		'#lib/zod.ts': {},
 		'#lib/server/request-user.ts': {
 			requireCompletedProfile: requireUser,
 			requireCommandUser: requireUser,
 			getCurrentUser: () => user
 		},
-		'drizzle-orm': {},
+		'drizzle-orm': dashboardDb?.orm ?? {},
 		'@sveltejs/kit': { error: http, redirect: http, invalid: (issue) => http(400, issue) },
 		zod: { z },
 		'./clubs.remote': {}
 	});
 	return { handlers, calls };
 }
+// Apply the dashboard's actual join and WHERE predicates to small fixture tables.
+function dashboardAdapter(tables) {
+	const schema = Object.fromEntries(
+		Object.entries(tables).map(([table, rows]) => [
+			table,
+			Object.fromEntries(
+				Object.keys(rows[0]).map((column) => [column, (row) => row[table][column]])
+			)
+		])
+	);
+	const rowsFor = (table) => tables[Object.keys(schema).find((key) => schema[key] === table)];
+	const value = (operand, row) => (typeof operand === 'function' ? operand(row) : operand);
+	return {
+		schema,
+		orm: {
+			and:
+				(...predicates) =>
+				(row) =>
+					predicates.every((predicate) => predicate(row)),
+			eq: (left, right) => (row) => value(left, row) === value(right, row),
+			gte: (column, bound) => (row) => column(row) >= bound,
+			lte: (column, bound) => (row) => column(row) <= bound,
+			lt: (column, bound) => (row) => column(row) < bound,
+			exists: (predicate) => predicate,
+			getColumns: (table) => table
+		},
+		db: {
+			select: () => ({
+				from: (table) =>
+					table === schema.clubMember
+						? {
+								where: (predicate) => (row) =>
+									rowsFor(table).some((clubMember) => predicate({ ...row, clubMember }))
+							}
+						: {
+								innerJoin: (joined, on) => ({
+									where: (predicate) => ({
+										groupBy: async () =>
+											rowsFor(table).flatMap((challengeMember) =>
+												rowsFor(joined).filter((challenge) => {
+													const row = { challengeMember, challenge };
+													return on(row) && predicate(row);
+												})
+											)
+									})
+								})
+							}
+			}),
+			query: { discipline: { findMany: async () => [] } }
+		}
+	};
+}
+
+test('Home shows an ended round on both UTC grace days but not after entries close', async (t) => {
+	const round = {
+		id: 'round',
+		clubId: 'current-club',
+		startsAt: new Date('2026-12-19T00:00:00Z'),
+		endsAt: new Date('2027-01-02T00:00:00Z')
+	};
+	const dashboardDb = dashboardAdapter({
+		challenge: [round, { ...round, id: 'former-round', clubId: 'former-club' }],
+		challengeMember: [
+			{ challengeId: 'round', userId: 'user' },
+			{ challengeId: 'former-round', userId: 'user' }
+		],
+		clubMember: [{ id: 'membership', clubId: 'current-club', userId: 'user' }]
+	});
+	const { handlers } = harness({ dashboardDb });
+	t.mock.timers.enable({ apis: ['Date'] });
+
+	for (const [time, active, late] of [
+		['2027-01-04T00:00:00.001Z', [], ['round']],
+		['2027-01-02T23:59:59.999Z', ['round'], []],
+		['2027-01-03T00:00:00Z', [], ['round']],
+		['2027-01-04T23:59:59.998Z', [], ['round']],
+		['2027-01-05T00:00:00Z', [], []]
+	]) {
+		t.mock.timers.setTime(Date.parse(time));
+		const dashboard = await handlers.getHomeDashboard();
+		assert.deepEqual(
+			dashboard.activeChallenges.map(({ id }) => id),
+			active,
+			time
+		);
+		assert.deepEqual(
+			dashboard.openForEntriesChallenges.map(({ id }) => id),
+			late,
+			time
+		);
+	}
+});
+
 test('leaderboard denies anonymous requests before database access', async () => {
 	const { handlers, calls } = harness({ user: null });
 	await assert.rejects(handlers.getLeaderboard([{ challengeId: 'private', limit: 5 }]), {

@@ -1,5 +1,10 @@
 import { command, form, getRequestEvent, query } from '$app/server';
-import { canAddEntries, getDaysRemainingForEntry, prettyDate } from '#lib/utils.ts';
+import {
+	canAddEntries,
+	ENTRY_GRACE_PERIOD_DAYS,
+	getDaysRemainingForEntry,
+	prettyDate
+} from '#lib/utils.ts';
 import { checkAdmin, db, getLeaderBoard } from '#lib/db/index.ts';
 import { challenge, challengeMember, clubMember, discipline, entry } from '#lib/db/schema.ts';
 import { addDisciplines, createChallenge, entrySubmission } from '#lib/zod.ts';
@@ -8,7 +13,7 @@ import {
 	requireCompletedProfile,
 	requireCommandUser
 } from '#lib/server/request-user.ts';
-import { and, eq, exists, getColumns, gte, lte } from 'drizzle-orm';
+import { and, eq, exists, getColumns, gte, lt, lte } from 'drizzle-orm';
 import { error, invalid, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getClubPage, getClubsPage } from './clubs.remote';
@@ -101,10 +106,14 @@ export const getHomeDashboard = query(async () => {
 
 	const now = new Date();
 	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
+	startOfToday.setUTCHours(0, 0, 0, 0);
 
 	const endOfToday = new Date(now);
-	endOfToday.setHours(23, 59, 59, 999);
+	endOfToday.setUTCHours(23, 59, 59, 999);
+
+	// The grace period is measured in UTC calendar days, not rolling 24-hour windows.
+	const earliestLateEnd = new Date(startOfToday);
+	earliestLateEnd.setUTCDate(earliestLateEnd.getUTCDate() - ENTRY_GRACE_PERIOD_DAYS);
 
 	const hasClubMembership = exists(
 		db
@@ -154,8 +163,8 @@ export const getHomeDashboard = query(async () => {
 			and(
 				eq(challengeMember.userId, user.id),
 				hasClubMembership,
-				lte(challenge.endsAt, endOfToday),
-				gte(challenge.endsAt, new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000))
+				lt(challenge.endsAt, startOfToday),
+				gte(challenge.endsAt, earliestLateEnd)
 			)
 		)
 		.groupBy(challenge.id);

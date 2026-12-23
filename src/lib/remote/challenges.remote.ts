@@ -5,7 +5,7 @@ import {
 	getDaysRemainingForEntry,
 	prettyDate
 } from '#lib/utils.ts';
-import { checkAdmin, db, getLeaderBoard } from '#lib/db/index.ts';
+import { checkAdmin, checkClubMembership, db, getLeaderBoard } from '#lib/db/index.ts';
 import { challenge, challengeMember, clubMember, discipline, entry } from '#lib/db/schema.ts';
 import { addDisciplines, createChallenge, entrySubmission } from '#lib/zod.ts';
 import {
@@ -478,31 +478,14 @@ export const createEntryForm = form(
 	async ({ challengeId, amount, date, disciplineId }, issue) => {
 		const user = requireCompletedProfile();
 
-		const currentDiscipline = await db.query.discipline.findFirst({
-			where: {
-				id: disciplineId
-			}
-		});
-
-		if (!currentDiscipline || currentDiscipline.challengeId !== challengeId) {
-			invalid(issue.disciplineId('Disziplin wählen'));
-		}
-
 		const currentChallenge = await db.query.challenge.findFirst({
-			where: {
-				id: challengeId
-			},
-			with: {
-				members: {
-					columns: {
-						id: true
-					}
-				}
-			}
+			where: { id: challengeId },
+			columns: { clubId: true, startsAt: true, endsAt: true }
 		});
 
-		if (!currentChallenge) {
-			error(404, 'Challenge nicht gefunden');
+		if (!currentChallenge) error(404, 'Challenge nicht gefunden');
+		if (!(await checkClubMembership(currentChallenge.clubId, user.id))) {
+			error(403, 'Du bist kein Mitglied des Clubs');
 		}
 
 		const membership = await db.query.challengeMember.findFirst({
@@ -514,6 +497,15 @@ export const createEntryForm = form(
 
 		if (!membership) {
 			error(403, 'Du bist kein Mitglied dieser Challenge');
+		}
+
+		const currentDiscipline = await db.query.discipline.findFirst({
+			where: { id: disciplineId, challengeId },
+			columns: { id: true }
+		});
+
+		if (!currentDiscipline) {
+			invalid(issue.disciplineId('Disziplin wählen'));
 		}
 
 		if (!canAddEntries(currentChallenge)) {
@@ -685,23 +677,21 @@ export const deleteDisciplineCommand = command(
 
 export const deleteEntryCommand = command(deleteEntrySchema, async ({ challengeId, entryId }) => {
 	const user = requireCommandUser();
-	const currentChallenge = await db.query.challenge.findFirst({ where: { id: challengeId } });
-	if (!currentChallenge) error(404, 'Challenge nicht gefunden');
-
-	const currentEntry = await db.query.entry.findFirst({
-		where: {
-			id: entryId,
-			challengeId
-		}
+	const currentChallenge = await db.query.challenge.findFirst({
+		where: { id: challengeId },
+		columns: { clubId: true }
 	});
-
-	if (!currentEntry) {
-		error(404, 'Eintrag nicht gefunden');
+	if (!currentChallenge) error(404, 'Challenge nicht gefunden');
+	if (!(await checkClubMembership(currentChallenge.clubId, user.id))) {
+		error(403, 'Du bist kein Mitglied des Clubs');
 	}
 
-	if (currentEntry.userId !== user.id) {
-		error(401, 'Nicht erlaubt');
-	}
+	const [deletedEntry] = await db
+		.delete(entry)
+		.where(
+			and(eq(entry.id, entryId), eq(entry.challengeId, challengeId), eq(entry.userId, user.id))
+		)
+		.returning({ id: entry.id });
 
-	await db.delete(entry).where(eq(entry.id, currentEntry.id));
+	if (!deletedEntry) error(404, 'Eintrag nicht gefunden');
 });

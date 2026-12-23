@@ -32,10 +32,22 @@ export const getLeaderBoard = db
 
 export type Leaderboard = ReturnType<typeof getLeaderBoard.execute>;
 
-export async function checkAdmin(clubId: string, userId: string) {
-	const query = await db.query.clubAdmin.findFirst({
-		where: { userId, clubId }
+export async function checkClubMembership(clubId: string, userId: string) {
+	const membership = await db.query.clubMember.findFirst({
+		where: { clubId, userId },
+		columns: { id: true }
 	});
 
-	return !!query;
+	return !!membership;
+}
+
+export async function checkAdmin(clubId: string, userId: string) {
+	if (!(await checkClubMembership(clubId, userId))) return false;
+
+	const admin = await db.query.clubAdmin.findFirst({
+		where: { clubId, userId },
+		columns: { id: true }
+	});
+
+	return !!admin;
 }
